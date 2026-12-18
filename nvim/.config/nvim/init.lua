@@ -5,10 +5,6 @@ vim.g.maplocalleader = " "
 -- Set to true if you have a Nerd Font installed and selected in the terminal
 vim.g.have_nerd_font = true
 
--- Set wrapping and terminal colors
-vim.opt.wrap = true
-vim.opt.termguicolors = true
-
 -- [[ Setting options ]]
 -- Make line numbers default
 vim.opt.number = true
@@ -21,7 +17,10 @@ vim.opt.mouse = "a"
 vim.opt.showmode = false
 
 -- Sync clipboard between OS and Neovim.
-vim.opt.clipboard = "unnamedplus"
+-- Scheduled after UI startup because it can noticeably slow down startup.
+vim.schedule(function()
+	vim.opt.clipboard = "unnamedplus"
+end)
 
 -- Enable popup transparency
 vim.opt.pumblend = 10
@@ -31,7 +30,6 @@ vim.opt.breakindent = true
 
 -- Save undo history
 vim.opt.undofile = true
-vim.opt.undolevels = 1000
 
 -- Case-insensitive searching UNLESS \C or one or more capital letters in the search term
 vim.opt.ignorecase = true
@@ -57,9 +55,6 @@ vim.opt.inccommand = "split"
 -- Show which line your cursor is on
 vim.opt.cursorline = true
 
--- Insert indent automatically
-vim.opt.autoindent = true
-
 -- Set tab width to 2
 vim.opt.tabstop = 2
 vim.opt.shiftwidth = 2
@@ -74,14 +69,19 @@ vim.opt.smoothscroll = true
 
 -- [[ Basic Keymaps ]]
 -- Set highlight on search, but clear on pressing <Esc> in normal mode
-vim.opt.hlsearch = true
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
 
--- Diagnostic keymaps
-vim.keymap.set("n", "[d", vim.diagnostic.goto_prev, { desc = "Go to previous [D]iagnostic message" })
-vim.keymap.set("n", "]d", vim.diagnostic.goto_next, { desc = "Go to next [D]iagnostic message" })
+-- Diagnostic keymaps ([d / ]d are built into Neovim 0.11+)
 vim.keymap.set("n", "<leader>d", vim.diagnostic.open_float, { desc = "Show [d]iagnostic error messages" })
 vim.keymap.set("n", "<leader>l", vim.diagnostic.setloclist, { desc = "Open diagnostic quickfix [l]ist" })
+
+-- Neovim 0.11+ ships default LSP maps (grr, gri, grt, gra, grx, grn) which make
+-- `gr` wait for `timeoutlen`. We use our own `gr`/`gi`/`gt`/`grn`/`gca` (see
+-- plugins/lspconfig.lua), so drop the conflicting defaults to keep `gr` instant.
+for _, lhs in ipairs({ "grr", "gri", "grt", "gra", "grx", "grn" }) do
+	pcall(vim.keymap.del, "n", lhs)
+end
+pcall(vim.keymap.del, "x", "gra")
 
 -- Exit terminal mode in the builtin terminal with a shortcut that is a bit easier
 -- for people to discover. Otherwise, you normally need to press <C-\><C-n>, which
@@ -132,7 +132,7 @@ vim.keymap.set("n", "<C-a>", "gg<S-v>G", { desc = "Select all" })
 -- [[ Basic Autocommands ]] Highlight when yanking (copying) text
 vim.api.nvim_create_autocmd("TextYankPost", {
 	desc = "Highlight when yanking (copying) text",
-	group = vim.api.nvim_create_augroup("kickstart-highlight-yank", { clear = true }),
+	group = vim.api.nvim_create_augroup("user-highlight-yank", { clear = true }),
 	callback = function()
 		vim.hl.hl_op()
 	end,
@@ -140,9 +140,13 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 
 -- Bootstrap lazy.nvim
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not (vim.uv or vim.loop).fs_stat(lazypath) then
+if not vim.uv.fs_stat(lazypath) then
 	local lazyrepo = "https://github.com/folke/lazy.nvim.git"
-	vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
+	local out = vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
+	if vim.v.shell_error ~= 0 then
+		vim.api.nvim_echo({ { "Failed to clone lazy.nvim:\n" .. out, "ErrorMsg" } }, true, {})
+		return
+	end
 end
 vim.opt.rtp:prepend(lazypath)
 
@@ -153,5 +157,5 @@ require("lazy").setup({
 		{ import = "plugins" },
 	},
 	-- automatically check for plugin updates
-	checker = { enabled = true },
+	checker = { enabled = true, notify = false },
 })

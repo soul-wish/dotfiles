@@ -2,6 +2,7 @@ return { -- Highlight, edit, and navigate code
 	"nvim-treesitter/nvim-treesitter",
 	build = ":TSUpdate",
 	main = "nvim-treesitter",
+	lazy = false, -- the main-branch plugin does not support lazy-loading
 	config = function()
 		-- ensure basic parser are installed
 		local parsers = {
@@ -38,7 +39,7 @@ return { -- Highlight, edit, and navigate code
 			-- vim.wo.foldmethod = 'expr'
 
 			-- enables treesitter based indentation
-			vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+			vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
 		end
 
 		local available_parsers = require("nvim-treesitter").get_available()
@@ -68,23 +69,4 @@ return { -- Highlight, edit, and navigate code
 			end,
 		})
 	end,
-	ui = {
-		-- If you are using a Nerd Font: set icons to an empty table which will use the
-		-- default lazy.nvim defined Nerd Font icons, otherwise define a unicode icons table
-		icons = vim.g.have_nerd_font and {} or {
-			cmd = "⌘",
-			config = "🛠",
-			event = "📅",
-			ft = "📂",
-			init = "⚙",
-			keys = "🗝",
-			plugin = "🔌",
-			runtime = "💻",
-			require = "🌙",
-			source = "📄",
-			start = "🚀",
-			task = "📌",
-			lazy = "💤 ",
-		},
-	},
 }
